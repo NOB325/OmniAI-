@@ -38,14 +38,13 @@ def get_user_info(user_id: int):
     return row
 
 def has_active_sub(user_id: int) -> bool:
-    if user_id == config.ADMIN_ID:
+    if user_id in config.ADMIN_IDS:
         return True
     _, sub_until, _ = get_user_info(user_id)
     if not sub_until:
         return False
     try:
-        dt = datetime.fromisoformat(sub_until)
-        return dt > datetime.now()
+        return datetime.fromisoformat(sub_until) > datetime.now()
     except Exception:
         return False
 
