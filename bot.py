@@ -202,7 +202,7 @@ def send_profile_message(chat_id: int, user_id: int):
     is_sub = db.has_active_sub(user_id)
     cur_mode = "🧠 Чат / Задачи" if user_modes.get(user_id, "chat") == "chat" else "🎨 Генерация картинок"
 
-    if user_id == config.ADMIN_ID:
+    if user_id in config.ADMIN_IDS:
         status_text = "👑 <b>Администратор (Безлимит)</b>"
     elif is_sub and sub_until:
         end_str = datetime.fromisoformat(sub_until).strftime("%d.%m.%Y %H:%M")
@@ -458,7 +458,8 @@ def handle_all_messages(message):
     uid = message.from_user.id
     text = message.text.strip()
 
-    if uid == config.ADMIN_ID and message.reply_to_message:
+    # Ответ любого из админов через свайп
+    if uid in config.ADMIN_IDS and message.reply_to_message:
         orig_text = message.reply_to_message.text or ""
         if "ID:" in orig_text:
             try:
@@ -468,12 +469,13 @@ def handle_all_messages(message):
                     f"📩 <b>Ответ от поддержки:</b>\n\n{text}",
                     parse_mode="HTML"
                 )
-                bot.send_message(config.ADMIN_ID, "✅ Ответ успешно отправлен!")
+                bot.send_message(uid, "✅ Ответ успешно отправлен!")
                 return
             except Exception as e:
-                bot.send_message(config.ADMIN_ID, f"⚠️ Ошибка отправки ответа: {e}")
+                bot.send_message(uid, f"⚠️ Ошибка отправки ответа: {e}")
                 return
 
+    # Рассылка нового обращения всем админам
     if uid in waiting_feedback:
         fb_type = waiting_feedback.pop(uid)
         username = f"@{message.from_user.username}" if message.from_user.username else "без юзернейма"
@@ -484,7 +486,11 @@ def handle_all_messages(message):
             f"💬 <b>Текст:</b>\n{text}\n\n"
             f"<i>💡 Чтобы ответить, сделайте свайп (Ответить) на это сообщение.</i>"
         )
-        bot.send_message(config.ADMIN_ID, admin_msg, parse_mode="HTML")
+        for admin_id in config.ADMIN_IDS:
+            try:
+                bot.send_message(admin_id, admin_msg, parse_mode="HTML")
+            except Exception:
+                pass
         bot.send_message(message.chat.id, "✅ <b>Спасибо! Ваше сообщение передано поддержке.</b>", parse_mode="HTML")
         return
 
@@ -544,5 +550,5 @@ def handle_all_messages(message):
 if __name__ == "__main__":
     db.init_db()
     setup_bot_commands()
-    print("AI-бот с чатом, генерацией фото, Stars и TON запущен!")
+    print("AI-бот с поддержкой нескольких админов запущен!")
     bot.infinity_polling(timeout=20, long_polling_timeout=10)
